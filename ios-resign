@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""CLI entrypoint for ios-auto-resign."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from resigner import __version__
+from resigner.config import CONFIG_FILE, SECRETS_FILE, load_config
+from resigner.launchd import uninstall_launch_agent
+from resigner.notify import dispatch_notifications
+from resigner.runner import run_apps, run_auto
+from resigner.wizard import (
+    print_status,
+    run_add_app,
+    run_doctor,
+    run_remove_app,
+    run_setup_wizard,
+)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="ios-resign",
+        description="Automatic background re-signing for free-Apple-ID Xcode iOS apps.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+
+    sub = parser.add_subparsers(dest="command")
+    sub.add_parser("setup", help="Interactive step-by-step setup wizard")
+    sub.add_parser("add", help="Add another Xcode app to your config")
+    rem = sub.add_parser("remove", help="Remove an app from your config")
+    rem.add_argument("name", nargs="?", help="App name to remove")
+    sub.add_parser("status", help="Show install age and earliest profile expiry per app")
+    run_p = sub.add_parser("run", help="Re-sign and install all apps (or one named app) now")
+    run_p.add_argument("name", nargs="?", help="Optional app name to re-sign")
+    sub.add_parser("auto", help="LaunchAgent mode: renew apps with <4 days left")
+    sub.add_parser("doctor", help="Diagnose Xcode, Team ID, iPhone, profiles, and LaunchAgent")
+    sub.add_parser("test-notify", help="Send a test notification to all enabled channels")
+    sub.add_parser("uninstall", help="Stop and remove the background LaunchAgent")
+
+    args = parser.parse_args(argv)
+    cli_path = Path(__file__).resolve()
+
+    if args.command in (None, "setup"):
+        if args.command is None and load_config() is not None:
+            parser.print_help()
+            return 0
+        return run_setup_wizard(cli_path)
+
+    if args.command == "add":
+        return run_add_app()
+
+    if args.command == "remove":
+        return run_remove_app(args.name)
+
+    if args.command == "doctor":
+        return run_doctor()
+
+    if args.command == "uninstall":
+        ok, msg = uninstall_launch_agent()
+        print(msg)
+        if CONFIG_FILE.is_file():
+            print(f"Config kept at {CONFIG_FILE} (and {SECRETS_FILE} if present); delete manually if desired.")
+        return 0 if ok else 1
+
+    cfg = load_config()
+    if cfg is None:
+        print(f"No config found at {CONFIG_FILE}. Run `./ios-resign setup` first.")
+        return 1
+
+    if args.command == "status":
+        return print_status(cfg)
+
+    if args.command == "test-notify":
+        results = dispatch_notifications(
+            cfg.notifications,
+            status="ok",
+            detail="Test notification from ios-auto-resign.",
+            force=True,
+        )
+        if not results:
+            print("No notification channels are enabled in config.")
+            return 0
+        all_ok = True
+        for ch, ok, info in results:
+            print(f"  {'OK' if ok else 'FAIL':4s}  {ch}: {info}")
+            all_ok = all_ok and ok
+        return 0 if all_ok else 1
+
+    if args.command == "auto":
+        return run_auto(cfg)
+
+    if args.command == "run":
+        apps = cfg.apps
+        if args.name:
+            apps = [a for a in cfg.apps if a.name.lower() == args.name.lower()]
+            if not apps:
+                print(f"App not found in config: {args.name}")
+                return 1
+        return run_apps(cfg, apps)
+
+    parser.print_help()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
