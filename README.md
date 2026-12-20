@@ -46,7 +46,7 @@ That gives you a **4-day retry window** to catch any moment your Mac is awake on
 ### Free Apple ID limits to know
 - **Max 3 active sideloaded apps** installed on an iPhone at the same time (widgets inside an app don't count as separate apps).
 - **Max 10 App IDs per rolling 7 days** (1 app + 1 widget extension = 2 App IDs; renewing existing apps reuses their App IDs).
-- **Unsupported capabilities on free accounts:** Push Notifications, iCloud/CloudKit, Sign in with Apple, Associated Domains.
+- **Unsupported capabilities on free accounts:** Remote Push Notifications (APNs — local notifications/reminders still work), iCloud/CloudKit, Sign in with Apple, Associated Domains.
 
 ---
 

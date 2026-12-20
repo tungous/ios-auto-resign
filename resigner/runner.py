@@ -63,7 +63,7 @@ def diagnose_build_error(output: str) -> str:
     if "Your development team" in output and "maximum number of registered" in output:
         return "Hit Apple's free-account App ID / device limit (max 10 App IDs per 7 days)."
     if "Personal development teams, including" in output and "do not support" in output:
-        return "App uses a capability not supported on a free Apple ID (e.g. Push, iCloud, Associated Domains)."
+        return "App uses a capability not supported on a free Apple ID (e.g. Remote Push/APNs, iCloud, Associated Domains)."
     if "CoreDeviceError error 4000" in output:
         return "Lost connection to iPhone (off Wi-Fi or went to sleep)."
     if "CoreDeviceError error 4016" in output:
